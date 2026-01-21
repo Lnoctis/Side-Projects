@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image & Document Converter</title>
+
+<!-- PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #f2f4f7;
+    padding: 20px;
+}
+
+.container {
+    max-width: 520px;
+    margin: auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+h2 {
+    text-align: center;
+}
+
+input[type="file"] {
+    width: 100%;
+    margin-bottom: 15px;
+}
+
+.checkbox-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 15px;
+    background: #4CAF50;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #43a047;
+}
+
+#downloadArea a {
+    display: block;
+    margin-top: 12px;
+    text-align: center;
+    font-weight: bold;
+    color: #2196F3;
+    text-decoration: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h2>Image & Document Converter</h2>
+
+    <input type="file" id="fileInput" accept="image/*,.txt,.pdf">
+
+    <h3>Convert to:</h3>
+    <div class="checkbox-group">
+        <label><input type="checkbox" value="png"> PNG</label>
+        <label><input type="checkbox" value="jpg"> JPG</label>
+        <label><input type="checkbox" value="webp"> WEBP</label>
+        <label><input type="checkbox" value="pdf"> PDF</label>
+        <label><input type="checkbox" value="txt"> TXT</label>
+        <label><input type="checkbox" value="docx"> DOCX</label>
+    </div>
+
+    <button id="convertBtn">Convert</button>
+
+    <div id="downloadArea"></div>
+</div>
+
+<script>
+const fileInput = document.getElementById("fileInput");
+const convertBtn = document.getElementById("convertBtn");
+const downloadArea = document.getElementById("downloadArea");
+
+convertBtn.addEventListener("click", async () => {
+    const file = fileInput.files[0];
+    const formats = [...document.querySelectorAll("input[type=checkbox]:checked")];
+
+    downloadArea.innerHTML = "";
+
+    if (!file || formats.length === 0) {
+        alert("Please select a file and at least one format.");
+        return;
+    }
+
+    if (file.type.startsWith("image/")) {
+        convertImage(file, formats);
+    } 
+    else if (file.type === "text/plain") {
+        convertText(file, formats);
+    } 
+    else if (file.type === "application/pdf") {
+        convertPDF(file, formats);
+    } 
+    else {
+        alert("Unsupported file type.");
+    }
+});
+
+// IMAGE CONVERSION
+function convertImage(file, formats) {
+    const img = new Image();
+    const reader = new FileReader();
+
+    reader.onload = () => img.src = reader.result;
+
+    img.onload = () => {
+        formats.forEach(f => {
+            if (["png", "jpg", "webp"].includes(f.value)) {
+                const canvas = document.createElement("canvas");
+                canvas.width = img.width;
+                canvas.height = img.height;
+                canvas.getContext("2d").drawImage(img, 0, 0);
+
+                canvas.toBlob(blob => {
+                    createDownload(blob, f.value);
+                }, `image/${f.value === "jpg" ? "jpeg" : f.value}`);
+            }
+        });
+    };
+
+    reader.readAsDataURL(file);
+}
+
+// TXT CONVERSION
+function convertText(file, formats) {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+        const text = reader.result;
+
+        formats.forEach(f => {
+            if (f.value === "txt") {
+                createDownload(new Blob([text], { type: "text/plain" }), "txt");
+            }
+            if (f.value === "pdf") {
+                const html = `<pre>${text}</pre>`;
+                createDownload(new Blob([html], { type: "application/pdf" }), "pdf");
+            }
+        });
+    };
+
+    reader.readAsText(file);
+}
+
+// PDF CONVERSION (PDF → DOCX / TXT)
+async function convertPDF(file, formats) {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+    let fullText = "";
+
+    for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        fullText += content.items.map(item => item.str).join(" ") + "\n\n";
+    }
+
+    formats.forEach(f => {
+        if (f.value === "txt") {
+            createDownload(new Blob([fullText], { type: "text/plain" }), "txt");
+        }
+
+        if (f.value === "docx") {
+            const docxContent = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office"
+                      xmlns:w="urn:schemas-microsoft-com:office:word">
+                <body><pre>${fullText}</pre></body>
+                </html>`;
+            createDownload(
+                new Blob([docxContent], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }),
+                "docx"
+            );
+        }
+    });
+}
+
+// DOWNLOAD
+function createDownload(blob, ext) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `converted.${ext}`;
+    a.textContent = `Download ${ext.toUpperCase()}`;
+    downloadArea.appendChild(a);
+}
+</script>
+
+</body>
+</html>

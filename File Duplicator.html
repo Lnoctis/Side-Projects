@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>File Duplicator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        padding: 20px;
+        max-width: 500px;
+        margin: auto;
+    }
+    .container {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+          padding: 20px;
+        border-radius: 10px;
+        background: #f3f3f3;
+    }
+    input, button {
+        padding: 12px;
+        font-size: 16px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+    }
+    button {
+        background: #4caf50;
+        color: white;
+        border: none;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    button:hover {
+        background: #449d48;
+    }
+</style>
+</head>
+<body>
+
+<h2>File Duplicator</h2>
+
+<div class="container">
+    <input type="file" id="fileInput" />
+    <input type="number" id="copies" placeholder="How many copies?" min="1" />
+    <button onclick="duplicateFile()">Create ZIP</button>
+</div>
+
+<script>
+async function duplicateFile() {
+    const fileInput = document.getElementById("fileInput");
+    const copies = parseInt(document.getElementById("copies").value);
+
+    if (!fileInput.files.length) {
+        alert("Please choose a file.");
+        return;
+    }
+
+    if (!copies || copies < 1) {
+        alert("Enter a valid number of copies.");
+        return;
+    }
+
+    const file = fileInput.files[0];
+    const zip = new JSZip();
+
+    const fileData = await file.arrayBuffer();
+
+    for (let i = 1; i <= copies; i++) {
+        const copyName = `${file.name.split('.').slice(0, -1).join('.')}_copy${i}.${file.name.split('.').pop()}`;
+        zip.file(copyName, fileData);
+    }
+
+    const zipped = await zip.generateAsync({ type: "blob" });
+
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(zipped);
+    link.download = "duplicated_files.zip";
+    link.click();
+}
+</script>
+
+</body>
+</html>
